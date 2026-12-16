@@ -1,0 +1,29 @@
+name: BinaryDelta checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node --test
+      - if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cc -O0 -DBUILD_REV=1 fixtures/release.c -o baseline
+          cc -O0 -DBUILD_REV=2 fixtures/release.c -o candidate
+          if [[ "$RUNNER_OS" == "macOS" ]]; then TYPE=Mach; else TYPE=ELF; fi
+          node smoke.mjs baseline candidate "$TYPE"
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          gcc -O0 -DBUILD_REV=1 fixtures/release.c -o baseline.exe
+          gcc -O0 -DBUILD_REV=2 fixtures/release.c -o candidate.exe
+          node smoke.mjs baseline.exe candidate.exe PE
